@@ -1,0 +1,511 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>東京十日遊行程規劃</title>
+    <!-- 載入 Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- 設定 Tailwind CSS -->
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'Noto Sans TC', 'sans-serif'],
+                    },
+                    colors: {
+                        'primary-blue': '#3b82f6',
+                        'secondary-gray': '#e5e7eb',
+                        'accent-pink': '#f472b6',
+                        'warning-orange': '#f97316', 
+                        'success-green': '#10b981', 
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        /* 全頁富士山背景設定 */
+        body {
+            /* 富士山在湖邊的優美圖片 */
+            background-image: url('https://images.unsplash.com/photo-1541893922159-8395563f6831?q=80&w=1974&auto=format&fit=crop&ixlib=rb-4.0.3&ixid=M3wxMjA3fDB8MHxwaG90by1wYWdlfHx8fGVufDB8fHx8fA%3D%3D');
+            background-size: cover;
+            background-position: center top;
+            background-attachment: fixed; 
+            min-height: 100vh;
+            padding: 2rem 0;
+        }
+
+        /* 內容容器：使用玻璃擬態效果 */
+        #app {
+            background-color: rgba(255, 255, 255, 0.85); 
+            backdrop-filter: blur(4px); 
+            border: 1px solid rgba(255, 255, 255, 0.5); 
+        }
+
+        /* 自定義滾動條樣式 */
+        ::-webkit-scrollbar {
+            width: 4px;
+        }
+        ::-webkit-scrollbar-thumb {
+            background-color: #9ca3af;
+            border-radius: 2px;
+        }
+        .itinerary-list {
+            max-height: 70vh;
+        }
+        input[type=number]::-webkit-inner-spin-button, 
+        input[type=number]::-webkit-outer-spin-button { 
+            -webkit-appearance: none; 
+            margin: 0; 
+        }
+        input[type=number] {
+            -moz-appearance: textfield;
+        }
+    </style>
+</head>
+<body class="font-sans antialiased">
+
+    <!-- 主應用程式容器 -->
+    <div id="app" class="max-w-4xl mx-auto shadow-2xl rounded-xl p-6 md:p-8">
+        <h1 class="text-3xl font-bold text-primary-blue mb-2 flex items-center">
+            <svg class="w-8 h-8 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z"></path><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 11a3 3 0 11-6 0 3 3 0 016 0z"></path></svg>
+            東京十日遊行程規劃 (2026)
+        </h1>
+        <div class="flex justify-between items-end mb-6">
+            <p class="text-gray-600">歡迎！您目前處於 <span id="storage-mode" class="font-bold px-2 py-1 rounded text-sm text-white bg-gray-400">載入中...</span></p>
+            <button onclick="resetData()" class="text-xs text-gray-400 hover:text-red-500 underline">重置所有資料</button>
+        </div>
+
+        <!-- 狀態顯示區域 -->
+        <div id="status-message" class="bg-blue-100 text-blue-800 p-3 rounded-lg mb-4 hidden" role="alert"></div>
+
+        <!-- 住宿資訊區塊 -->
+        <div class="bg-accent-pink/10 p-5 rounded-lg mb-8 border border-accent-pink/50">
+            <h2 class="text-xl font-semibold text-accent-pink mb-3 flex items-center">
+                <svg class="w-6 h-6 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-2a2 2 0 012-2h1a2 2 0 012 2v2"></path></svg>
+                住宿與交通 (TPE → NRT/HND)
+            </h2>
+            <div id="accommodation-details" class="text-gray-700 leading-relaxed whitespace-pre-wrap">
+                <!-- 住宿資料會顯示在這裡 -->
+                載入住宿資料中...
+            </div>
+        </div>
+
+        <!-- 行程規劃主區塊 -->
+        <h2 class="text-2xl font-semibold text-gray-800 mb-4 border-b pb-2">每日行程 (11 天)</h2>
+        
+        <!-- 行程列表 -->
+        <div id="itinerary-container" class="space-y-6 overflow-y-auto itinerary-list">
+            <p id="loading-text" class="text-center text-gray-500 py-8">載入中...</p>
+        </div>
+
+        <!-- 新增行程 Modal -->
+        <div id="add-plan-modal" class="fixed inset-0 bg-gray-900 bg-opacity-75 z-50 hidden items-center justify-center p-4">
+            <div class="bg-white rounded-xl w-full max-w-md shadow-2xl p-6 transform transition-all scale-100">
+                <h3 class="text-xl font-bold text-primary-blue mb-4">新增行程項目</h3>
+                <form id="add-plan-form">
+                    <input type="hidden" id="modal-date">
+                    <div class="mb-4">
+                        <label for="modal-date-display" class="block text-sm font-medium text-gray-700">日期</label>
+                        <input type="text" id="modal-date-display" class="mt-1 block w-full rounded-md border-gray-300 shadow-sm p-2 bg-secondary-gray cursor-not-allowed" readonly>
+                    </div>
+                    <div class="flex space-x-4 mb-4">
+                        <div class="w-1/3">
+                            <label for="modal-hour" class="block text-sm font-medium text-gray-700">時間 (時)</label>
+                            <input type="number" id="modal-hour" required min="1" max="12" placeholder="10" class="mt-1 block w-full rounded-md border-gray-300 shadow-sm p-2 border focus:ring-primary-blue focus:border-primary-blue">
+                        </div>
+                        <div class="w-1/3">
+                            <label for="modal-minute" class="block text-sm font-medium text-gray-700">時間 (分)</label>
+                            <input type="number" id="modal-minute" required min="0" max="59" placeholder="30" class="mt-1 block w-full rounded-md border-gray-300 shadow-sm p-2 border focus:ring-primary-blue focus:border-primary-blue">
+                        </div>
+                        <div class="w-1/3">
+                            <label for="modal-ampm" class="block text-sm font-medium text-gray-700">上午/下午</label>
+                            <select id="modal-ampm" class="mt-1 block w-full rounded-md border-gray-300 shadow-sm p-2 border focus:ring-primary-blue focus:border-primary-blue">
+                                <option value="AM">上午 (AM)</option>
+                                <option value="PM" selected>下午 (PM)</option>
+                            </select>
+                        </div>
+                    </div>
+                    <div class="mb-6">
+                        <label for="modal-description" class="block text-sm font-medium text-gray-700">行程描述</label>
+                        <textarea id="modal-description" rows="3" required placeholder="例如：抵達東京成田機場 (NRT)，搭乘 Skyliner 前往上野。" class="mt-1 block w-full rounded-md border-gray-300 shadow-sm p-2 border focus:ring-primary-blue focus:border-primary-blue"></textarea>
+                    </div>
+                    <div class="flex justify-end space-x-3">
+                        <button type="button" onclick="closeModal()" class="px-4 py-2 text-gray-600 bg-secondary-gray rounded-lg hover:bg-gray-300 transition duration-150">取消</button>
+                        <button type="submit" class="px-4 py-2 bg-primary-blue text-white font-semibold rounded-lg shadow-md hover:bg-blue-600 transition duration-150">儲存行程</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <!-- Logic -->
+    <script type="module">
+        // 1. 偵測環境設定
+        const firebaseConfig = typeof __firebase_config !== 'undefined' ? JSON.parse(__firebase_config) : null;
+        const initialAuthToken = typeof __initial_auth_token !== 'undefined' ? __initial_auth_token : null;
+        const appId = typeof __app_id !== 'undefined' ? __app_id : 'default-app-id';
+
+        let db, auth, userId = null, isLocalMode = false;
+        const TRIP_DOC_ID = 'trip_data';
+        const LOCAL_STORAGE_KEY = 'tokyo_trip_data_v1';
+        const START_DATE = new Date('2026-01-18T00:00:00');
+        const END_DATE = new Date('2026-01-28T00:00:00');
+
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+        import { getAuth, signInAnonymously, signInWithCustomToken, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+        import { getFirestore, doc, getDoc, setDoc, onSnapshot, updateDoc, setLogLevel } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+        setLogLevel('silent');
+
+        async function saveTripData(data) {
+            if (isLocalMode) {
+                localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(data));
+                await new Promise(r => setTimeout(r, 100));
+                renderItinerary(data);
+            } else {
+                const docRef = doc(db, 'artifacts', appId, 'users', userId, 'tokyo_itinerary', TRIP_DOC_ID);
+                await setDoc(docRef, data);
+            }
+        }
+
+        function subscribeToTripData(callback) {
+            if (isLocalMode) {
+                const dataStr = localStorage.getItem(LOCAL_STORAGE_KEY);
+                const data = dataStr ? JSON.parse(dataStr) : null;
+                callback(data);
+            } else {
+                const docRef = doc(db, 'artifacts', appId, 'users', userId, 'tokyo_itinerary', TRIP_DOC_ID);
+                onSnapshot(docRef, (docSnap) => {
+                    callback(docSnap.data());
+                }, (error) => {
+                    console.error("監聽失敗:", error);
+                    document.getElementById('status-message').textContent = "連線中斷，請重新整理。";
+                    document.getElementById('status-message').classList.remove('hidden');
+                });
+            }
+        }
+
+        function generateDates() {
+            const dates = [];
+            let currentDate = new Date(START_DATE);
+            const stopDate = new Date(END_DATE); 
+            stopDate.setDate(stopDate.getDate() + 1); 
+            while (currentDate <= stopDate) {
+                const dateStr = currentDate.toISOString().split('T')[0];
+                dates.push({ date: dateStr, items: [] });
+                currentDate.setDate(currentDate.getDate() + 1);
+                if (dates.length > 20) break;
+            }
+            return dates.slice(0, 11); 
+        }
+
+        function generateAccommodationDetails() {
+            return `
+**旅程：** 2026年 1月 18日 - 1月 28日 (共 11 天)
+**住宿統整：**
+
+**1. 東京灣潮見王子大飯店 (Tokyo Bay Shiomi Prince Hotel)**
+   - 入住：1月 18日
+   - **退房：1月 21日**
+   - **期間：3 晚** (迪士尼主題區)
+
+<div class="bg-success-green/10 p-3 rounded-md mb-2 border border-success-green/50">
+    <h3 class="font-bold text-success-green">🏠 Home Base 飯店 (建議：東京車站/日本橋周邊)</h3>
+    <p class="text-sm mt-1">
+        **用途：** 1/22-1/23 富士山行程期間，**寄放大型行李**。
+    </p>
+    <ul class="list-disc list-inside ml-2 text-sm">
+        <li>**入住 1：** 1月 21日 (1 晚) -> 1月 22日退房寄行李</li>
+        <li>**入住 2：** 1月 24日 (1 晚) -> 取回行李</li>
+    </ul>
+</div>
+
+**3. HOTEL CLAD (禦殿場 Outlet 旁)**
+   - 入住：1月 22日 / 退房：1月 24日 (2 晚 - 富士山/購物)
+
+**4. OMO5 東京五反田 by 星野集團**
+   - 入住：1月 25日 / 退房：1月 28日 (3 晚 - 文化/藝術)
+            `.trim();
+        }
+
+        function createPlanItem(hour24, minute, description) {
+            let hour = hour24 % 12;
+            hour = hour ? hour : 12; 
+            const ampm = hour24 >= 12 ? 'PM' : 'AM';
+            const timeStr = `${hour.toString().padStart(2, '0')}:${minute.toString().padStart(2, '0')} ${ampm}`;
+            return { time: timeStr, description: description, _hour24: hour24, _minute: minute };
+        }
+
+        async function initializeItinerary(currentData) {
+            const updatedAccommodationDetails = generateAccommodationDetails();
+            const needsInit = !currentData || !currentData.dailyPlans || currentData.dailyPlans.length === 0;
+            
+            if (needsInit) {
+                console.log("初始化行程資料...");
+                const initialData = {
+                    startDate: START_DATE.toISOString().split('T')[0],
+                    endDate: END_DATE.toISOString().split('T')[0],
+                    tripName: "東京十日遊 (2026)",
+                    dailyPlans: generateDates().map(d => {
+                        const date = d.date;
+                        const items = [];
+                        const homeBaseHotel = "Home Base 飯店 (待確認)";
+                        
+                        if (date === '2026-01-18') { 
+                            items.push(createPlanItem(14, 0, "抵達東京 (NRT/HND)，前往舞濱。"));
+                            items.push(createPlanItem(16, 0, "入住 東京灣潮見王子大飯店"));
+                            items.push(createPlanItem(19, 0, "潮見周邊晚餐 (建議：當地拉麵或居酒屋)。")); 
+                        } else if (date === '2026-01-19') { 
+                            items.push(createPlanItem(9, 0, "東京迪士尼海洋 (DisneySea) 全日遊"));
+                            items.push(createPlanItem(20, 0, "欣賞夜間表演"));
+                        } else if (date === '2026-01-20') { 
+                            items.push(createPlanItem(9, 0, "東京迪士尼樂園 (Disneyland) 全日遊"));
+                            items.push(createPlanItem(20, 0, "續住 東京灣潮見王子大飯店。"));
+                        } else if (date === '2026-01-21') { 
+                            items.push(createPlanItem(10, 0, "潮見王子退房 / 搭京葉線至東京車站"));
+                            items.push(createPlanItem(12, 0, `移動至 **東京車站** / 入住 ${homeBaseHotel}`));
+                            items.push(createPlanItem(15, 0, "東京車站散策 (丸之內、KITTE)"));
+                            items.push(createPlanItem(16, 0, "參觀皇居東御苑 (免費，感受歷史)。")); 
+                            items.push(createPlanItem(19, 0, `在 ${homeBaseHotel} 附近晚餐 / 確認明日巴士位置`));
+                        } else if (date === '2026-01-22') { 
+                            items.push(createPlanItem(9, 0, `在 ${homeBaseHotel} **寄放大型行李** (僅帶輕便行李)`));
+                            items.push(createPlanItem(9, 30, "東京車站買 Ekiben (便當)，車上享用。")); 
+                            items.push(createPlanItem(10, 0, "八重洲南口搭高速巴士 -> 禦殿場 Outlet"));
+                            items.push(createPlanItem(13, 0, "抵達 Outlet / Check-in HOTEL CLAD"));
+                            items.push(createPlanItem(16, 30, "Outlet 購物與溫泉放鬆"));
+                        } else if (date === '2026-01-23') { 
+                            items.push(createPlanItem(8, 0, "早起拍攝富士山 (推薦：夢之大橋或飯店展望台)。"));
+                            items.push(createPlanItem(10, 0, "禦殿場 Outlet 深度購物 (全日)"));
+                            items.push(createPlanItem(17, 0, "HOTEL CLAD 晚餐與溫泉"));
+                        } else if (date === '2026-01-24') { 
+                            items.push(createPlanItem(10, 0, "HOTEL CLAD 退房"));
+                            items.push(createPlanItem(14, 0, "搭巴士/JR 返回東京 (建議東京車站)"));
+                            items.push(createPlanItem(17, 0, `返回 **${homeBaseHotel}** **Check-in，取回行李**`));
+                            items.push(createPlanItem(19, 0, "在銀座或日本橋享用精緻晚餐慶祝。")); 
+                        } else if (date === '2026-01-25') { 
+                            items.push(createPlanItem(9, 0, `${homeBaseHotel} 退房`));
+                            items.push(createPlanItem(9, 30, "💡 建議：將大型行李寄放於東京車站置物櫃，或從飯店宅配至五反田，輕裝前往吉祥寺。"));
+                            items.push(createPlanItem(10, 0, "吉卜力美術館 (Ghibli Museum) (需預約)"));
+                            items.push(createPlanItem(13, 0, "吉祥寺口琴橫丁 (Harmonica Yokocho) 午餐")); 
+                            items.push(createPlanItem(14, 0, "吉祥寺周邊散策 (井之頭公園)"));
+                            items.push(createPlanItem(17, 0, "移動至五反田 / 入住 OMO5"));
+                        } else if (date === '2026-01-26') { 
+                            items.push(createPlanItem(10, 0, "六本木藝術三角區 / 國立新美術館"));
+                            items.push(createPlanItem(14, 0, "森美術館 (Mori Art Museum)"));
+                            items.push(createPlanItem(19, 30, "六本木 Hills 欣賞東京 City View 夜景"));
+                            items.push(createPlanItem(20, 30, "六本木/品川區晚餐"));
+                        } else if (date === '2026-01-27') { 
+                            items.push(createPlanItem(10, 0, "前往 **哈利波特東京製片廠 (Harry Potter Studio Tour)**"));
+                            items.push(createPlanItem(11, 0, "製片廠之旅 (預計 4-6 小時)"));
+                            items.push(createPlanItem(19, 0, "回程於池袋周邊晚餐")); 
+                            items.push(createPlanItem(20, 30, "返回 OMO5 休息"));
+                        } else if (date === '2026-01-28') { 
+                            items.push(createPlanItem(10, 0, "OMO5 東京五反田 退房"));
+                            items.push(createPlanItem(11, 0, "五反田/品川車站最後補貨")); 
+                            items.push(createPlanItem(13, 0, "前往機場 (NRT/HND)"));
+                            items.push(createPlanItem(16, 0, "飛往 台北 (TPE)"));
+                        }
+                        
+                        items.sort((a, b) => {
+                            if (a._hour24 !== b._hour24) return a._hour24 - b._hour24;
+                            return a._minute - b._minute;
+                        });
+                        d.items = items;
+                        return d;
+                    }),
+                    accommodation: { details: updatedAccommodationDetails, isSet: true },
+                    lastUpdated: new Date().toISOString()
+                };
+                await saveTripData(initialData);
+            } else if (currentData && currentData.accommodation.details !== updatedAccommodationDetails) {
+                currentData.accommodation.details = updatedAccommodationDetails;
+                await saveTripData(currentData);
+            }
+        }
+
+        function renderItinerary(tripData) {
+            const container = document.getElementById('itinerary-container');
+            const loadingText = document.getElementById('loading-text');
+            const accommodationDetails = document.getElementById('accommodation-details');
+
+            if (!tripData || !tripData.dailyPlans) {
+                loadingText.textContent = '尚無行程資料。';
+                return;
+            }
+            
+            loadingText.classList.add('hidden');
+            container.innerHTML = ''; 
+            accommodationDetails.innerHTML = tripData.accommodation.details;
+            
+            tripData.dailyPlans.forEach(day => {
+                const dateObj = new Date(day.date);
+                const dayOfWeek = ['日', '一', '二', '三', '四', '五', '六'][dateObj.getDay()];
+                const dateDisplay = `${dateObj.getMonth() + 1}/${dateObj.getDate()}`; 
+                const card = document.createElement('div');
+                card.className = 'bg-white/90 border border-gray-100 rounded-xl shadow-md p-5 transition hover:shadow-xl';
+                card.innerHTML = `
+                    <div class="flex justify-between items-start mb-3 border-b pb-2">
+                        <h3 class="text-xl font-bold text-gray-800">${dateDisplay} (週${dayOfWeek})</h3>
+                        <button onclick="openModal('${day.date}', '${dateDisplay}')" class="flex items-center text-sm px-3 py-1 bg-primary-blue text-white rounded-full hover:bg-blue-600 transition"><svg class="w-4 h-4 mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"></path></svg>新增</button>
+                    </div>
+                    <ul id="plan-list-${day.date}" class="space-y-3">
+                        ${day.items.map((item, index) => `
+                            <li class="flex justify-between items-start group">
+                                <div class="flex items-center w-full"><span class="text-sm font-semibold w-24 min-w-max text-primary-blue border-r border-gray-300 pr-3 mr-3">${item.time}</span><span class="text-gray-700 whitespace-pre-wrap flex-grow">${item.description}</span></div>
+                                <button onclick="deletePlanItem('${day.date}', ${index})" class="ml-3 p-1 text-red-400 opacity-0 group-hover:opacity-100 transition duration-200 hover:text-red-600 focus:outline-none" title="刪除行程"><svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"></path></svg></button>
+                            </li>
+                        `).join('')}
+                        ${day.items.length === 0 ? '<li class="text-gray-500 italic">本日無行程，點擊「新增」開始規劃。</li>' : ''}
+                    </ul>`;
+                container.appendChild(card);
+            });
+        }
+
+        const modal = document.getElementById('add-plan-modal');
+        const form = document.getElementById('add-plan-form');
+        
+        window.openModal = function (date, dateDisplay) {
+            document.getElementById('modal-date').value = date;
+            document.getElementById('modal-date-display').value = dateDisplay;
+            const now = new Date();
+            let displayHour = now.getHours() % 12;
+            displayHour = displayHour ? displayHour : 12; 
+            document.getElementById('modal-hour').value = displayHour;
+            document.getElementById('modal-minute').value = now.getMinutes() < 10 ? `0${now.getMinutes()}` : now.getMinutes();
+            document.getElementById('modal-ampm').value = now.getHours() >= 12 ? 'PM' : 'AM';
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+            document.getElementById('modal-description').focus();
+        }
+
+        window.closeModal = function () {
+            form.reset();
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        }
+
+        form.addEventListener('submit', async function(e) {
+            e.preventDefault();
+            const dateToUpdate = document.getElementById('modal-date').value;
+            const hour12 = parseInt(document.getElementById('modal-hour').value);
+            const minute = parseInt(document.getElementById('modal-minute').value);
+            const ampm = document.getElementById('modal-ampm').value;
+            const description = document.getElementById('modal-description').value.trim();
+
+            if (!dateToUpdate || isNaN(hour12) || isNaN(minute) || !description) return;
+
+            let hour24 = hour12;
+            if (ampm === 'PM' && hour12 !== 12) hour24 += 12;
+            else if (ampm === 'AM' && hour12 === 12) hour24 = 0;
+
+            const newItem = createPlanItem(hour24, minute, description);
+
+            if (!isLocalMode) {
+                try {
+                    const docRef = doc(db, 'artifacts', appId, 'users', userId, 'tokyo_itinerary', TRIP_DOC_ID);
+                    const docSnap = await getDoc(docRef);
+                    const tripData = docSnap.data();
+                    if (tripData) processUpdate(tripData, dateToUpdate, newItem);
+                } catch(e) { console.error(e); }
+            } else {
+                const dataStr = localStorage.getItem(LOCAL_STORAGE_KEY);
+                if (dataStr) processUpdate(JSON.parse(dataStr), dateToUpdate, newItem);
+            }
+            closeModal();
+        });
+
+        async function processUpdate(tripData, dateToUpdate, newItem) {
+            const updatedPlans = tripData.dailyPlans.map(day => {
+                if (day.date === dateToUpdate) {
+                    const newItems = [...day.items, newItem];
+                    newItems.sort((a, b) => {
+                        if (a._hour24 !== b._hour24) return a._hour24 - b._hour24;
+                        return a._minute - b._minute;
+                    });
+                    return { ...day, items: newItems };
+                }
+                return day;
+            });
+            tripData.dailyPlans = updatedPlans;
+            tripData.lastUpdated = new Date().toISOString();
+            await saveTripData(tripData);
+        }
+
+        window.deletePlanItem = async function(date, itemIndex) {
+            if (!confirm(`確定要刪除 ${date} 的這筆行程嗎？`)) return;
+            const handler = async (tripData) => {
+                const updatedPlans = tripData.dailyPlans.map(day => {
+                    if (day.date === date) {
+                        const newItems = [...day.items];
+                        newItems.splice(itemIndex, 1); 
+                        return { ...day, items: newItems };
+                    }
+                    return day;
+                });
+                tripData.dailyPlans = updatedPlans;
+                tripData.lastUpdated = new Date().toISOString();
+                await saveTripData(tripData);
+            };
+            if (!isLocalMode) {
+                const docRef = doc(db, 'artifacts', appId, 'users', userId, 'tokyo_itinerary', TRIP_DOC_ID);
+                const docSnap = await getDoc(docRef);
+                if (docSnap.exists()) handler(docSnap.data());
+            } else {
+                const dataStr = localStorage.getItem(LOCAL_STORAGE_KEY);
+                if (dataStr) handler(JSON.parse(dataStr));
+            }
+        }
+
+        window.resetData = function() {
+            if(confirm("確定要重置所有行程嗎？此操作無法復原。")) {
+                if(isLocalMode) {
+                    localStorage.removeItem(LOCAL_STORAGE_KEY);
+                    location.reload();
+                } else {
+                    alert("Firebase 模式下請手動清除資料庫或聯繫管理員。");
+                }
+            }
+        }
+        
+        async function startApp() {
+            const storageBadge = document.getElementById('storage-mode');
+            if (!firebaseConfig) {
+                console.log("未偵測到 Firebase 設定，切換至本地模式 (Local Mode)。");
+                isLocalMode = true;
+                storageBadge.textContent = "本地模式 (資料存於瀏覽器)";
+                storageBadge.className = "font-bold px-2 py-1 rounded text-sm text-white bg-gray-500";
+                const statusMsg = document.getElementById('status-message');
+                statusMsg.innerHTML = "<strong>注意：</strong> 目前處於本地模式。資料僅儲存在此瀏覽器中，不會同步到雲端。上傳 GitHub Pages 可直接使用。";
+                statusMsg.classList.remove('hidden');
+                subscribeToTripData((data) => {
+                    initializeItinerary(data);
+                    if (data) renderItinerary(data);
+                });
+                return;
+            }
+            isLocalMode = false;
+            storageBadge.textContent = "雲端同步模式 (Firebase)";
+            storageBadge.className = "font-bold px-2 py-1 rounded text-sm text-white bg-green-500";
+            const app = initializeApp(firebaseConfig);
+            db = getFirestore(app);
+            auth = getAuth(app);
+            onAuthStateChanged(auth, (user) => {
+                if (user) {
+                    userId = user.uid;
+                    // document.getElementById('user-id').textContent = userId.substring(0, 5) + "..."; // 這一行原本導致錯誤，已被註解掉。
+                    subscribeToTripData((data) => {
+                        initializeItinerary(data);
+                        if (data) renderItinerary(data);
+                    });
+                } else {
+                    signInAnonymously(auth).catch(e => console.error(e));
+                }
+            });
+        }
+        startApp();
+    </script>
+</body>
+</html>
